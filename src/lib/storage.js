@@ -31,16 +31,19 @@ export async function loadSettings() {
     if (!raw) {
       return {
         themePreference: "system",
+        aiMode: "auto",
       };
     }
 
     const parsed = JSON.parse(raw);
     return {
       themePreference: parsed.themePreference ?? "system",
+      aiMode: parsed.aiMode ?? "auto",
     };
   } catch (error) {
     return {
       themePreference: "system",
+      aiMode: "auto",
     };
   }
 }

@@ -11,7 +11,9 @@
         {
           "microphonePermission": "Allow Daily Planner to use the microphone for voice task capture.",
           "speechRecognitionPermission": "Allow Daily Planner to convert your speech into tasks.",
-          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
         }
       ],
       [
@@ -29,7 +31,18 @@
     ],
     "android": {
       "package": "com.example.dailyplanner",
-      "permissions": ["READ_CALENDAR", "WRITE_CALENDAR"]
+      "permissions": [
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR"
+      ]
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c119c685-a3a9-4830-93a1-5674704a50ec"
+      }
     }
   }
 }

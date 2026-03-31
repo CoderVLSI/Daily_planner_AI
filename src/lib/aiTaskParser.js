@@ -1,4 +1,5 @@
 import { getGeminiRuntimeConfig } from "./aiConfig";
+import { parseWithLocalPlannerAi } from "./localPlannerAi";
 import { parseNaturalTaskInput } from "./smartTask";
 
 const RESPONSE_SCHEMA = {
@@ -15,16 +16,32 @@ const RESPONSE_SCHEMA = {
   required: ["title", "description", "recurrence"],
 };
 
-export async function parseTaskInput(input) {
+export async function parseTaskInput(input, options = {}) {
   const fallback = parseNaturalTaskInput(input);
+  const local = parseWithLocalPlannerAi(input);
   const { apiKey, model, source } = await getGeminiRuntimeConfig();
+  const aiMode = options.aiMode ?? "auto";
 
-  if (!apiKey) {
+  if (aiMode === "fallback") {
     return {
       ...fallback,
       source: "fallback",
+      message: "Fallback mode is on. Smart Add is using only the built-in parser.",
+    };
+  }
+
+  if (aiMode === "local") {
+    return local;
+  }
+
+  if (!apiKey) {
+    return {
+      ...(aiMode === "cloud" ? fallback : local),
+      source: aiMode === "cloud" ? "fallback" : "local",
       message:
-        "Using the on-device parser. Add a Gemini key in Settings or EXPO_PUBLIC_GEMINI_API_KEY to enable Gemini parsing.",
+        aiMode === "cloud"
+          ? "Cloud mode needs a Gemini key, so Smart Add fell back to the built-in parser."
+          : local.message,
     };
   }
 
@@ -43,9 +60,12 @@ export async function parseTaskInput(input) {
     };
   } catch (error) {
     return {
-      ...fallback,
-      source: "fallback",
-      message: "Gemini was unavailable, so the local parser filled the task instead.",
+      ...(aiMode === "cloud" ? fallback : local),
+      source: aiMode === "cloud" ? "fallback" : "local",
+      message:
+        aiMode === "cloud"
+          ? "Gemini was unavailable, so the built-in parser filled the task instead."
+          : "Gemini was unavailable, so Local AI beta handled the task on-device.",
     };
   }
 }

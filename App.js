@@ -47,6 +47,14 @@ import {
 } from "./src/lib/date";
 import { parseTasksFromImageAsset } from "./src/lib/imageTaskParser";
 import {
+  deleteDownloadedLocalModel,
+  downloadSelectedLocalModel,
+  getSelectedLocalModelPreset,
+  loadLocalModelState,
+  LOCAL_MODEL_PRESETS,
+  saveSelectedLocalModelPreset,
+} from "./src/lib/localModelManager";
+import {
   cancelTaskNotification,
   syncTaskNotification,
   warmNotifications,
@@ -84,8 +92,16 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("Today");
   const [tasks, setTasks] = useState([]);
   const [themePreference, setThemePreference] = useState("system");
+  const [aiMode, setAiMode] = useState("auto");
   const [geminiApiKey, setGeminiApiKey] = useState("");
   const [geminiModel, setGeminiModel] = useState(DEFAULT_GEMINI_MODEL);
+  const [localModelState, setLocalModelState] = useState({
+    selectedPresetId: LOCAL_MODEL_PRESETS[0].id,
+    downloadedModel: null,
+    downloadStatus: "idle",
+    progress: 0,
+    error: null,
+  });
   const [aiSettingsStatus, setAiSettingsStatus] = useState({
     tone: HAS_ENV_GEMINI_KEY ? "success" : "idle",
     message: HAS_ENV_GEMINI_KEY
@@ -187,10 +203,12 @@ export default function App() {
 
     async function bootstrap() {
       await warmNotifications();
-      const [storedTasks, storedSettings, storedAiPreferences] = await Promise.all([
+      const [storedTasks, storedSettings, storedAiPreferences, storedLocalModelState] =
+        await Promise.all([
         loadTasks(),
         loadSettings(),
         loadAiPreferences(),
+        loadLocalModelState(),
       ]);
 
       if (!active) {
@@ -199,8 +217,10 @@ export default function App() {
 
       setTasks(storedTasks);
       setThemePreference(storedSettings.themePreference);
+      setAiMode(storedSettings.aiMode);
       setGeminiApiKey(storedAiPreferences.geminiApiKey);
       setGeminiModel(storedAiPreferences.geminiModel);
+      setLocalModelState(storedLocalModelState);
       setAiSettingsStatus({
         tone: storedAiPreferences.geminiApiKey || HAS_ENV_GEMINI_KEY ? "success" : "idle",
         message: storedAiPreferences.geminiApiKey
@@ -239,8 +259,8 @@ export default function App() {
       return;
     }
 
-    saveSettings({ themePreference });
-  }, [themePreference]);
+    saveSettings({ themePreference, aiMode });
+  }, [themePreference, aiMode]);
 
   useEffect(() => {
     draftRef.current = draft;
@@ -342,7 +362,7 @@ export default function App() {
       source: "loading",
     });
 
-    const parsed = await parseTaskInput(source);
+    const parsed = await parseTaskInput(source, { aiMode });
 
     setDraft((current) => ({
       ...current,
@@ -465,7 +485,7 @@ export default function App() {
 
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index];
-      const parsed = await parseTaskInput(line);
+      const parsed = await parseTaskInput(line, { aiMode });
 
       let nextTask = {
         id: `${Date.now()}-${index}`,
@@ -660,6 +680,46 @@ export default function App() {
         message: "AI settings could not be cleared on this device.",
       });
     }
+  };
+
+  const handleSelectLocalModelPreset = async (presetId) => {
+    const next = await saveSelectedLocalModelPreset(presetId);
+    setLocalModelState((current) => ({
+      ...current,
+      ...next,
+    }));
+  };
+
+  const handleDownloadLocalModel = async () => {
+    setLocalModelState((current) => ({
+      ...current,
+      downloadStatus: "downloading",
+      progress: 0,
+      error: null,
+    }));
+
+    try {
+      const next = await downloadSelectedLocalModel(localModelState, (progress) => {
+        setLocalModelState((current) => ({
+          ...current,
+          downloadStatus: "downloading",
+          progress,
+        }));
+      });
+
+      setLocalModelState(next);
+    } catch (error) {
+      setLocalModelState((current) => ({
+        ...current,
+        downloadStatus: "error",
+        error: error?.message || "Local model download failed.",
+      }));
+    }
+  };
+
+  const handleDeleteLocalModel = async () => {
+    const next = await deleteDownloadedLocalModel(localModelState);
+    setLocalModelState(next);
   };
 
   const handleExportBackup = async () => {
@@ -1100,12 +1160,18 @@ export default function App() {
             <SettingsPanel
               theme={theme}
               themePreference={themePreference}
+              aiMode={aiMode}
               geminiApiKey={geminiApiKey}
               geminiModel={geminiModel}
+              localModelState={localModelState}
               aiSettingsStatus={aiSettingsStatus}
               onChangeTheme={setThemePreference}
+              onChangeAiMode={setAiMode}
               onChangeGeminiApiKey={setGeminiApiKey}
               onChangeGeminiModel={setGeminiModel}
+              onSelectLocalModelPreset={handleSelectLocalModelPreset}
+              onDownloadLocalModel={handleDownloadLocalModel}
+              onDeleteLocalModel={handleDeleteLocalModel}
               onSaveAiSettings={handleSaveAiSettings}
               onClearAiSettings={handleClearAiSettings}
               completedTasks={completedTasks}
@@ -1264,12 +1330,18 @@ function PlannerSection({
 function SettingsPanel({
   theme,
   themePreference,
+  aiMode,
   geminiApiKey,
   geminiModel,
+  localModelState,
   aiSettingsStatus,
   onChangeTheme,
+  onChangeAiMode,
   onChangeGeminiApiKey,
   onChangeGeminiModel,
+  onSelectLocalModelPreset,
+  onDownloadLocalModel,
+  onDeleteLocalModel,
   onSaveAiSettings,
   onClearAiSettings,
   completedTasks,
@@ -1287,6 +1359,13 @@ function SettingsPanel({
     { label: "Light", value: "light" },
     { label: "Dark", value: "dark" },
   ];
+  const aiModeOptions = [
+    { label: "Auto", value: "auto" },
+    { label: "Local", value: "local" },
+    { label: "Cloud", value: "cloud" },
+    { label: "Rules", value: "fallback" },
+  ];
+  const selectedLocalPreset = getSelectedLocalModelPreset(localModelState.selectedPresetId);
 
   return (
     <View
@@ -1336,6 +1415,36 @@ function SettingsPanel({
       <Text style={[styles.settingsLabel, { color: theme.textPrimary }]}>AI settings</Text>
       <Text style={[styles.sectionCopy, { color: theme.textSecondary }]}>
         Add your Gemini key here if you want Smart Add and image import without rebuilding the app.
+      </Text>
+      <View style={styles.themeRow}>
+        {aiModeOptions.map((option) => {
+          const active = aiMode === option.value;
+          return (
+            <Pressable
+              key={option.value}
+              onPress={() => onChangeAiMode(option.value)}
+              style={[
+                styles.themeButton,
+                {
+                  backgroundColor: active ? theme.tabActive : theme.card,
+                  borderColor: active ? theme.borderStrong : theme.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.themeButtonLabel,
+                  { color: active ? theme.textPrimary : theme.textMuted },
+                ]}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={[styles.analyticsCopy, { color: theme.textSecondary }]}>
+        `auto` prefers Gemini when available. `local` keeps Smart Add fully on-device. `cloud` forces Gemini. `rules` uses only the built-in parser.
       </Text>
       <TextInput
         value={geminiApiKey}
@@ -1414,6 +1523,92 @@ function SettingsPanel({
         ]}
       >
         {aiSettingsStatus.message}
+      </Text>
+
+      <Text style={[styles.settingsLabel, { color: theme.textPrimary }]}>Local model beta</Text>
+      <Text style={[styles.sectionCopy, { color: theme.textSecondary }]}>
+        Download a GGUF file on demand from Hugging Face instead of bundling it in the APK. Inference wiring comes next, so this pass prepares offline model storage and selection.
+      </Text>
+      <View style={styles.themeRow}>
+        {LOCAL_MODEL_PRESETS.map((preset) => {
+          const active = localModelState.selectedPresetId === preset.id;
+          return (
+            <Pressable
+              key={preset.id}
+              onPress={() => onSelectLocalModelPreset(preset.id)}
+              style={[
+                styles.themeButton,
+                {
+                  backgroundColor: active ? theme.tabActive : theme.card,
+                  borderColor: active ? theme.borderStrong : theme.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.themeButtonLabel,
+                  { color: active ? theme.textPrimary : theme.textMuted },
+                ]}
+              >
+                {preset.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={[styles.analyticsCopy, { color: theme.textSecondary }]}>
+        {selectedLocalPreset.provider} • {selectedLocalPreset.sizeLabel}
+      </Text>
+      <View style={styles.themeRow}>
+        <Pressable
+          onPress={onDownloadLocalModel}
+          style={[
+            styles.themeButton,
+            {
+              backgroundColor: theme.tabActive,
+              borderColor: theme.borderStrong,
+            },
+          ]}
+        >
+          <Text style={[styles.themeButtonLabel, { color: theme.textPrimary }]}>
+            {localModelState.downloadStatus === "downloading"
+              ? `Downloading ${Math.round((localModelState.progress || 0) * 100)}%`
+              : "Download model"}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={onDeleteLocalModel}
+          style={[
+            styles.themeButton,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <Text style={[styles.themeButtonLabel, { color: theme.textPrimary }]}>
+            Delete model
+          </Text>
+        </Pressable>
+      </View>
+      <Text
+        style={[
+          styles.analyticsCopy,
+          {
+            color:
+              localModelState.downloadStatus === "error"
+                ? theme.dangerText
+                : localModelState.downloadedModel
+                  ? theme.accent
+                  : theme.textSecondary,
+          },
+        ]}
+      >
+        {localModelState.error
+          ? localModelState.error
+          : localModelState.downloadedModel
+            ? `${localModelState.downloadedModel.label} downloaded on ${new Date(localModelState.downloadedModel.downloadedAt).toLocaleString()}.`
+            : "No local model downloaded yet."}
       </Text>
 
       <Pressable
