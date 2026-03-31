@@ -1,0 +1,14 @@
+node_modules
+.expo
+.expo-shared
+.expo-export-check
+.expo-web-check
+.npm-cache
+.gradle
+.idea
+.vscode
+build
+local.properties
+dist
+*.log
+.env

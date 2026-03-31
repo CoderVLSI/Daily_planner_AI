@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">DailyPlanner</string>
+    <string-array name="recurrence_options">
+        <item>Does not repeat</item>
+        <item>Daily</item>
+        <item>Weekly</item>
+        <item>Monthly</item>
+    </string-array>
+</resources>

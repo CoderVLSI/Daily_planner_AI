@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Daily Planner",
+    "slug": "daily-planner",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Daily Planner to use the microphone for voice task capture.",
+          "speechRecognitionPermission": "Allow Daily Planner to convert your speech into tasks.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Allow Daily Planner to sync your tasks with the device calendar."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Daily Planner to read screenshots and notes from your photo library."
+        }
+      ]
+    ],
+    "android": {
+      "package": "com.example.dailyplanner",
+      "permissions": ["READ_CALENDAR", "WRITE_CALENDAR"]
+    }
+  }
+}
