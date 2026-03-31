@@ -54,6 +54,7 @@ import {
   LOCAL_MODEL_PRESETS,
   saveSelectedLocalModelPreset,
 } from "./src/lib/localModelManager";
+import { releaseLocalModelContext } from "./src/lib/localLlamaEngine";
 import {
   cancelTaskNotification,
   syncTaskNotification,
@@ -362,7 +363,10 @@ export default function App() {
       source: "loading",
     });
 
-    const parsed = await parseTaskInput(source, { aiMode });
+    const parsed = await parseTaskInput(source, {
+      aiMode,
+      downloadedModel: localModelState.downloadedModel,
+    });
 
     setDraft((current) => ({
       ...current,
@@ -485,7 +489,10 @@ export default function App() {
 
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index];
-      const parsed = await parseTaskInput(line, { aiMode });
+      const parsed = await parseTaskInput(line, {
+        aiMode,
+        downloadedModel: localModelState.downloadedModel,
+      });
 
       let nextTask = {
         id: `${Date.now()}-${index}`,
@@ -683,6 +690,7 @@ export default function App() {
   };
 
   const handleSelectLocalModelPreset = async (presetId) => {
+    await releaseLocalModelContext();
     const next = await saveSelectedLocalModelPreset(presetId);
     setLocalModelState((current) => ({
       ...current,
@@ -718,6 +726,7 @@ export default function App() {
   };
 
   const handleDeleteLocalModel = async () => {
+    await releaseLocalModelContext();
     const next = await deleteDownloadedLocalModel(localModelState);
     setLocalModelState(next);
   };

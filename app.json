@@ -4,6 +4,7 @@
     "slug": "daily-planner",
     "version": "1.0.0",
     "orientation": "portrait",
+    "newArchEnabled": true,
     "userInterfaceStyle": "automatic",
     "plugins": [
       [
@@ -26,6 +27,15 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow Daily Planner to read screenshots and notes from your photo library."
+        }
+      ],
+      [
+        "llama.rn",
+        {
+          "enableEntitlements": true,
+          "entitlementsProfile": "production",
+          "forceCxx20": true,
+          "enableOpenCLAndHexagon": false
         }
       ]
     ],

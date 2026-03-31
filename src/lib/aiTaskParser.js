@@ -1,4 +1,5 @@
 import { getGeminiRuntimeConfig } from "./aiConfig";
+import { parseTaskWithDownloadedModel } from "./localLlamaEngine";
 import { parseWithLocalPlannerAi } from "./localPlannerAi";
 import { parseNaturalTaskInput } from "./smartTask";
 
@@ -21,6 +22,7 @@ export async function parseTaskInput(input, options = {}) {
   const local = parseWithLocalPlannerAi(input);
   const { apiKey, model, source } = await getGeminiRuntimeConfig();
   const aiMode = options.aiMode ?? "auto";
+  const downloadedModel = options.downloadedModel ?? null;
 
   if (aiMode === "fallback") {
     return {
@@ -31,6 +33,26 @@ export async function parseTaskInput(input, options = {}) {
   }
 
   if (aiMode === "local") {
+    if (downloadedModel?.uri) {
+      try {
+        const result = await parseTaskWithDownloadedModel(input, downloadedModel);
+        return {
+          title: result.title || local.title,
+          description: result.description ?? local.description,
+          dueDate: result.dueDate ?? local.dueDate,
+          recurrence: result.recurrence ?? local.recurrence,
+          source: result.source,
+          message: result.message,
+        };
+      } catch (error) {
+        return {
+          ...local,
+          source: "local",
+          message: "The downloaded local model was unavailable, so Local AI beta used the built-in on-device parser.",
+        };
+      }
+    }
+
     return local;
   }
 
