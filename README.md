@@ -87,6 +87,22 @@ If you change calendar permission text in `app.json`, rebuild the native app so 
 npm run check
 ```
 
+## EAS Android Build
+
+For a testable APK:
+
+```bash
+npm run build:apk
+```
+
+For a Play Store bundle:
+
+```bash
+npm run build:aab
+```
+
+If this is your first EAS build on this machine, run `eas login` first. The Android package is currently `com.example.dailyplanner`, so change that in [app.json](/Users/SIDDU/Downloads/Daily-Planner-feature-daily-planner-app/app.json) before publishing to the Play Store.
+
 ## Notes
 
 - The original Android/Kotlin source is still in the repo as reference while the React Native rebuild becomes the main app.
