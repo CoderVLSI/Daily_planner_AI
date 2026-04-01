@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
+  Platform,
   Pressable,
   SafeAreaView,
   Share,
@@ -1956,7 +1957,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 20,
-    paddingBottom: 120,
+    paddingBottom: Platform.OS === "android" ? 176 : 120,
     gap: 18,
   },
   hero: {
@@ -2071,7 +2072,7 @@ const styles = StyleSheet.create({
   fab: {
     position: "absolute",
     right: 20,
-    bottom: 28,
+    bottom: Platform.OS === "android" ? 88 : 28,
     borderRadius: 999,
     paddingHorizontal: 22,
     paddingVertical: 16,
