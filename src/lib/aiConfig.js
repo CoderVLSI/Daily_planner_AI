@@ -9,15 +9,22 @@ export const DEFAULT_GEMINI_MODEL =
   process.env.EXPO_PUBLIC_GEMINI_MODEL || "gemini-2.0-flash-001";
 
 export async function loadAiPreferences() {
-  const [geminiApiKey, storedModel] = await Promise.all([
-    loadStoredApiKey(),
-    AsyncStorage.getItem(GEMINI_MODEL_STORAGE_KEY),
-  ]);
+  try {
+    const [geminiApiKey, storedModel] = await Promise.all([
+      loadStoredApiKey(),
+      AsyncStorage.getItem(GEMINI_MODEL_STORAGE_KEY),
+    ]);
 
-  return {
-    geminiApiKey,
-    geminiModel: storedModel || DEFAULT_GEMINI_MODEL,
-  };
+    return {
+      geminiApiKey,
+      geminiModel: storedModel || DEFAULT_GEMINI_MODEL,
+    };
+  } catch (error) {
+    return {
+      geminiApiKey: "",
+      geminiModel: DEFAULT_GEMINI_MODEL,
+    };
+  }
 }
 
 export async function saveAiPreferences({ geminiApiKey, geminiModel }) {
@@ -48,19 +55,27 @@ export async function clearAiPreferences() {
 }
 
 export async function getGeminiRuntimeConfig() {
-  const [storedApiKey, storedModel] = await Promise.all([
-    loadStoredApiKey(),
-    AsyncStorage.getItem(GEMINI_MODEL_STORAGE_KEY),
-  ]);
+  try {
+    const [storedApiKey, storedModel] = await Promise.all([
+      loadStoredApiKey(),
+      AsyncStorage.getItem(GEMINI_MODEL_STORAGE_KEY),
+    ]);
 
-  const envApiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY || "";
-  const apiKey = storedApiKey || envApiKey;
+    const envApiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY || "";
+    const apiKey = storedApiKey || envApiKey;
 
-  return {
-    apiKey,
-    model: storedModel || DEFAULT_GEMINI_MODEL,
-    source: storedApiKey ? "settings" : envApiKey ? "env" : "none",
-  };
+    return {
+      apiKey,
+      model: storedModel || DEFAULT_GEMINI_MODEL,
+      source: storedApiKey ? "settings" : envApiKey ? "env" : "none",
+    };
+  } catch (error) {
+    return {
+      apiKey: process.env.EXPO_PUBLIC_GEMINI_API_KEY || "",
+      model: DEFAULT_GEMINI_MODEL,
+      source: process.env.EXPO_PUBLIC_GEMINI_API_KEY ? "env" : "none",
+    };
+  }
 }
 
 export function getAiStorageCopy() {
@@ -70,11 +85,15 @@ export function getAiStorageCopy() {
 }
 
 async function loadStoredApiKey() {
-  if (Platform.OS === "web") {
-    return (await AsyncStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)) || "";
-  }
+  try {
+    if (Platform.OS === "web") {
+      return (await AsyncStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)) || "";
+    }
 
-  return (await SecureStore.getItemAsync(GEMINI_API_KEY_STORAGE_KEY)) || "";
+    return (await SecureStore.getItemAsync(GEMINI_API_KEY_STORAGE_KEY)) || "";
+  } catch (error) {
+    return "";
+  }
 }
 
 async function persistApiKey(apiKey) {

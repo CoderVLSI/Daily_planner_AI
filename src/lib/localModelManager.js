@@ -27,15 +27,25 @@ export const LOCAL_MODEL_PRESETS = [
 ];
 
 export async function loadLocalModelState() {
-  const raw = await AsyncStorage.getItem(MODEL_STATE_KEY);
-  const parsed = raw ? JSON.parse(raw) : {};
-  return {
-    selectedPresetId: parsed.selectedPresetId || LOCAL_MODEL_PRESETS[0].id,
-    downloadedModel: parsed.downloadedModel || null,
-    downloadStatus: "idle",
-    progress: 0,
-    error: null,
-  };
+  try {
+    const raw = await AsyncStorage.getItem(MODEL_STATE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return {
+      selectedPresetId: parsed.selectedPresetId || LOCAL_MODEL_PRESETS[0].id,
+      downloadedModel: parsed.downloadedModel || null,
+      downloadStatus: "idle",
+      progress: 0,
+      error: null,
+    };
+  } catch (error) {
+    return {
+      selectedPresetId: LOCAL_MODEL_PRESETS[0].id,
+      downloadedModel: null,
+      downloadStatus: "idle",
+      progress: 0,
+      error: null,
+    };
+  }
 }
 
 export async function saveSelectedLocalModelPreset(selectedPresetId) {

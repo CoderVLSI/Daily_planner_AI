@@ -203,41 +203,93 @@ export default function App() {
     let active = true;
 
     async function bootstrap() {
-      await warmNotifications();
-      const [storedTasks, storedSettings, storedAiPreferences, storedLocalModelState] =
-        await Promise.all([
-        loadTasks(),
-        loadSettings(),
-        loadAiPreferences(),
-        loadLocalModelState(),
-      ]);
+      const fallbackSettings = {
+        themePreference: "system",
+        aiMode: "auto",
+      };
+      const fallbackAiPreferences = {
+        geminiApiKey: "",
+        geminiModel: DEFAULT_GEMINI_MODEL,
+      };
+      const fallbackLocalModelState = {
+        selectedPresetId: LOCAL_MODEL_PRESETS[0].id,
+        downloadedModel: null,
+        downloadStatus: "idle",
+        progress: 0,
+        error: null,
+      };
 
-      if (!active) {
-        return;
+      try {
+        try {
+          await warmNotifications();
+        } catch (error) {
+          // Startup should continue even if notification channels fail to initialize.
+        }
+
+        const [
+          storedTasks,
+          storedSettings,
+          storedAiPreferences,
+          storedLocalModelState,
+        ] = await Promise.all([
+          loadTasks(),
+          loadSettings(),
+          loadAiPreferences(),
+          loadLocalModelState(),
+        ]);
+
+        if (!active) {
+          return;
+        }
+
+        setTasks(storedTasks);
+        setThemePreference(storedSettings.themePreference);
+        setAiMode(storedSettings.aiMode);
+        setGeminiApiKey(storedAiPreferences.geminiApiKey);
+        setGeminiModel(storedAiPreferences.geminiModel);
+        setLocalModelState(storedLocalModelState);
+        setAiSettingsStatus({
+          tone: storedAiPreferences.geminiApiKey || HAS_ENV_GEMINI_KEY ? "success" : "idle",
+          message: storedAiPreferences.geminiApiKey
+            ? `Gemini is ready from in-app settings. ${getAiStorageCopy()}`
+            : HAS_ENV_GEMINI_KEY
+              ? "Gemini is already available from EXPO_PUBLIC_GEMINI_API_KEY. Save a key here only if you want to override it."
+              : `Gemini is optional. ${getAiStorageCopy()}`,
+        });
+
+        const conflictsByTaskId = buildConflictMap(storedTasks, []);
+        setCalendarState((current) => ({
+          ...current,
+          conflictsByTaskId,
+        }));
+      } catch (error) {
+        if (!active) {
+          return;
+        }
+
+        setTasks([]);
+        setThemePreference(fallbackSettings.themePreference);
+        setAiMode(fallbackSettings.aiMode);
+        setGeminiApiKey(fallbackAiPreferences.geminiApiKey);
+        setGeminiModel(fallbackAiPreferences.geminiModel);
+        setLocalModelState(fallbackLocalModelState);
+        setAiSettingsStatus({
+          tone: "error",
+          message:
+            "Startup recovered from a device storage issue. The planner opened with safe defaults.",
+        });
+        setCalendarState((current) => ({
+          ...current,
+          conflictsByTaskId: {},
+        }));
+      } finally {
+        if (!active) {
+          return;
+        }
+
+        setHydrated(true);
+        hydratedRef.current = true;
       }
-
-      setTasks(storedTasks);
-      setThemePreference(storedSettings.themePreference);
-      setAiMode(storedSettings.aiMode);
-      setGeminiApiKey(storedAiPreferences.geminiApiKey);
-      setGeminiModel(storedAiPreferences.geminiModel);
-      setLocalModelState(storedLocalModelState);
-      setAiSettingsStatus({
-        tone: storedAiPreferences.geminiApiKey || HAS_ENV_GEMINI_KEY ? "success" : "idle",
-        message: storedAiPreferences.geminiApiKey
-          ? `Gemini is ready from in-app settings. ${getAiStorageCopy()}`
-          : HAS_ENV_GEMINI_KEY
-            ? "Gemini is already available from EXPO_PUBLIC_GEMINI_API_KEY. Save a key here only if you want to override it."
-            : `Gemini is optional. ${getAiStorageCopy()}`,
-      });
-      setHydrated(true);
-      hydratedRef.current = true;
-
-      const conflictsByTaskId = buildConflictMap(storedTasks, []);
-      setCalendarState((current) => ({
-        ...current,
-        conflictsByTaskId,
-      }));
     }
 
     bootstrap();
