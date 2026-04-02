@@ -55,7 +55,10 @@ import {
   LOCAL_MODEL_PRESETS,
   saveSelectedLocalModelPreset,
 } from "./src/lib/localModelManager";
-import { releaseLocalModelContext } from "./src/lib/localLlamaEngine";
+import {
+  chatWithDownloadedModel,
+  releaseLocalModelContext,
+} from "./src/lib/localLlamaEngine";
 import {
   cancelTaskNotification,
   syncTaskNotification,
@@ -103,6 +106,13 @@ export default function App() {
     downloadStatus: "idle",
     progress: 0,
     error: null,
+  });
+  const [localChatDraft, setLocalChatDraft] = useState("What should I finish first tomorrow?");
+  const [localChatResult, setLocalChatResult] = useState("");
+  const [localChatState, setLocalChatState] = useState({
+    loading: false,
+    message: "Use this to test the downloaded local model directly.",
+    tone: "idle",
   });
   const [aiSettingsStatus, setAiSettingsStatus] = useState({
     tone: HAS_ENV_GEMINI_KEY ? "success" : "idle",
@@ -784,6 +794,43 @@ export default function App() {
     setLocalModelState(next);
   };
 
+  const handleRunLocalChat = async () => {
+    if (!localChatDraft.trim()) {
+      setLocalChatState({
+        loading: false,
+        tone: "error",
+        message: "Type a short planner question first.",
+      });
+      return;
+    }
+
+    setLocalChatState({
+      loading: true,
+      tone: "idle",
+      message: "Running the downloaded local model...",
+    });
+
+    try {
+      const result = await chatWithDownloadedModel(
+        localChatDraft.trim(),
+        localModelState.downloadedModel
+      );
+      setLocalChatResult(result.text || "(No text returned)");
+      setLocalChatState({
+        loading: false,
+        tone: "success",
+        message: "Local model responded successfully.",
+      });
+    } catch (error) {
+      setLocalChatResult("");
+      setLocalChatState({
+        loading: false,
+        tone: "error",
+        message: error?.message || "Local model chat failed.",
+      });
+    }
+  };
+
   const handleExportBackup = async () => {
     const backup = JSON.stringify(
       {
@@ -1226,14 +1273,19 @@ export default function App() {
               geminiApiKey={geminiApiKey}
               geminiModel={geminiModel}
               localModelState={localModelState}
+              localChatDraft={localChatDraft}
+              localChatResult={localChatResult}
+              localChatState={localChatState}
               aiSettingsStatus={aiSettingsStatus}
               onChangeTheme={setThemePreference}
               onChangeAiMode={setAiMode}
               onChangeGeminiApiKey={setGeminiApiKey}
               onChangeGeminiModel={setGeminiModel}
+              onChangeLocalChatDraft={setLocalChatDraft}
               onSelectLocalModelPreset={handleSelectLocalModelPreset}
               onDownloadLocalModel={handleDownloadLocalModel}
               onDeleteLocalModel={handleDeleteLocalModel}
+              onRunLocalChat={handleRunLocalChat}
               onSaveAiSettings={handleSaveAiSettings}
               onClearAiSettings={handleClearAiSettings}
               completedTasks={completedTasks}
@@ -1396,14 +1448,19 @@ function SettingsPanel({
   geminiApiKey,
   geminiModel,
   localModelState,
+  localChatDraft,
+  localChatResult,
+  localChatState,
   aiSettingsStatus,
   onChangeTheme,
   onChangeAiMode,
   onChangeGeminiApiKey,
   onChangeGeminiModel,
+  onChangeLocalChatDraft,
   onSelectLocalModelPreset,
   onDownloadLocalModel,
   onDeleteLocalModel,
+  onRunLocalChat,
   onSaveAiSettings,
   onClearAiSettings,
   completedTasks,
@@ -1672,6 +1729,69 @@ function SettingsPanel({
             ? `${localModelState.downloadedModel.label} downloaded on ${new Date(localModelState.downloadedModel.downloadedAt).toLocaleString()}. File: ${localModelState.downloadedModel.uri || "missing path"}`
             : "No local model downloaded yet."}
       </Text>
+      <Text style={[styles.settingsLabel, { color: theme.textPrimary }]}>Local chat test</Text>
+      <Text style={[styles.sectionCopy, { color: theme.textSecondary }]}>
+        Ask the downloaded local model a short planner question to verify inference without using Smart Add.
+      </Text>
+      <TextInput
+        value={localChatDraft}
+        onChangeText={onChangeLocalChatDraft}
+        multiline
+        placeholder="What should I finish first tomorrow?"
+        placeholderTextColor={theme.textMuted}
+        style={[
+          styles.settingsTextarea,
+          {
+            backgroundColor: theme.card,
+            borderColor: theme.border,
+            color: theme.textPrimary,
+          },
+        ]}
+      />
+      <Pressable
+        onPress={onRunLocalChat}
+        style={[
+          styles.clearButton,
+          {
+            backgroundColor: theme.tabActive,
+            borderColor: theme.borderStrong,
+          },
+        ]}
+      >
+        <Text style={[styles.clearButtonLabel, { color: theme.textPrimary }]}>
+          {localChatState.loading ? "Running local chat..." : "Run local chat test"}
+        </Text>
+      </Pressable>
+      <Text
+        style={[
+          styles.analyticsCopy,
+          {
+            color:
+              localChatState.tone === "error"
+                ? theme.dangerText
+                : localChatState.tone === "success"
+                  ? theme.accent
+                  : theme.textSecondary,
+          },
+        ]}
+      >
+        {localChatState.message}
+      </Text>
+      {localChatResult ? (
+        <View
+          style={[
+            styles.chatResultCard,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <Text style={[styles.chatResultText, { color: theme.textPrimary }]}>
+            {localChatResult}
+          </Text>
+        </View>
+      ) : null}
 
       <Pressable
         onPress={onSharePlanner}
@@ -2108,6 +2228,16 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 14,
   },
+  settingsTextarea: {
+    marginTop: 12,
+    minHeight: 108,
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 14,
+    textAlignVertical: "top",
+  },
   themeButton: {
     flex: 1,
     borderWidth: 1,
@@ -2171,6 +2301,16 @@ const styles = StyleSheet.create({
   analyticsCopy: {
     fontSize: 14,
     lineHeight: 21,
+  },
+  chatResultCard: {
+    marginTop: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 14,
+  },
+  chatResultText: {
+    fontSize: 14,
+    lineHeight: 22,
   },
   completedItem: {
     marginTop: 8,

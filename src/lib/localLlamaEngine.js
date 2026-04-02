@@ -68,6 +68,40 @@ export async function parseTaskWithDownloadedModel(input, downloadedModel) {
   };
 }
 
+export async function chatWithDownloadedModel(input, downloadedModel) {
+  if (Platform.OS === "web") {
+    throw new Error("Local model chat needs a native build.");
+  }
+
+  if (!downloadedModel?.uri) {
+    throw new Error("No downloaded local model is ready yet.");
+  }
+
+  const context = await getContext(downloadedModel.uri);
+  const result = await context.completion({
+    messages: [
+      {
+        role: "system",
+        content: [
+          "You are a concise planner assistant inside a daily planner app.",
+          "Reply in 1 to 3 short sentences.",
+          "Be practical and specific.",
+        ].join("\n"),
+      },
+      {
+        role: "user",
+        content: input,
+      },
+    ],
+    n_predict: 160,
+    temperature: 0.2,
+  });
+
+  return {
+    text: String(result?.text || "").trim(),
+  };
+}
+
 export async function releaseLocalModelContext() {
   if (cachedContext?.release) {
     await cachedContext.release();
