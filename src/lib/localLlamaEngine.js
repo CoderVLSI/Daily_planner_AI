@@ -88,9 +88,9 @@ async function getContext(modelUri) {
   const { initLlama } = require("llama.rn");
   cachedContext = await initLlama({
     model: modelUri,
-    n_ctx: 2048,
+    n_ctx: 1024,
     n_gpu_layers: 0,
-    use_mlock: true,
+    use_mlock: false,
   });
   cachedModelUri = modelUri;
   return cachedContext;

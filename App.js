@@ -1669,7 +1669,7 @@ function SettingsPanel({
         {localModelState.error
           ? localModelState.error
           : localModelState.downloadedModel
-            ? `${localModelState.downloadedModel.label} downloaded on ${new Date(localModelState.downloadedModel.downloadedAt).toLocaleString()}.`
+            ? `${localModelState.downloadedModel.label} downloaded on ${new Date(localModelState.downloadedModel.downloadedAt).toLocaleString()}. File: ${localModelState.downloadedModel.uri || "missing path"}`
             : "No local model downloaded yet."}
       </Text>
 

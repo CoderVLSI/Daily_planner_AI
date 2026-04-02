@@ -48,7 +48,7 @@ export async function parseTaskInput(input, options = {}) {
         return {
           ...local,
           source: "local",
-          message: "The downloaded local model was unavailable, so Local AI beta used the built-in on-device parser.",
+          message: `Downloaded local model failed: ${error?.message || "unknown error"}. Local AI beta used the built-in on-device parser instead.`,
         };
       }
     }
